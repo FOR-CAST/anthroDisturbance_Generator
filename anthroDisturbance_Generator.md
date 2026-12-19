@@ -1,6 +1,6 @@
 anthroDisturbance_Generator Manual
 ================
-Last updated: 2026-12-18
+Last updated: 2026-12-19
 
 - [anthroDisturbance_Generator
   Module](#anthrodisturbance_generator-module)
