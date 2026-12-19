@@ -1,7 +1,8 @@
 ## Run this module's unit tests (tests/testthat) with tests/run-tests.R. The tests source the helpers
-## in R/ and mock their downloads and uploads, so only the packages those helpers and tests call are
-## installed: not SpaDES.core, and not the module's full reqdPkgs. reproducible is pinned to the SHA
-## in YT_caribou's renv.lock (bump it in sync with the project lockfile).
+## in R/ and mock their downloads and uploads. They install the module's reqdPkgs and the released
+## SpaDES.core and SpaDES.tools: several tests stub or call SpaDES functions, and the module
+## simulation test loads every package in reqdPkgs. reproducible is pinned to the SHA in
+## YT_caribou's renv.lock (its dev/sync-module-render-pins.R rewrites the github:: line).
 name: Module tests
 
 on:
