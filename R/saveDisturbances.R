@@ -15,18 +15,55 @@ saveDisturbances <- function(disturbanceList,
               immediate. = TRUE)
       return(character(0))
     }
-    # Coerce and write vector
+    # Coerce and write vector, as a GeoPackage: a shapefile cuts field names to 10 characters
+    # (createdInSimulationTime becomes createdInS), and GDAL 3.8 warns once for each value of more
+    # than 8 integer digits, such as a date in milliseconds, written to one. The GeoPackage is
+    # written to a temporary file, then copied to Paths$outputPath: SQLite needs file locks while
+    # it writes, which some network drives do not give. A GeoPackage compares field names without
+    # regard to the case of ASCII letters, and terra would write two fields whose names differ
+    # only in case as one, losing one field's values without a warning: the later field is
+    # renamed, with a warning. Its own key and geometry columns are named fid and geom, or other names where the
+    # layer has a field of that name (in any case), so that the field is saved as it is
     if (any(class(obj) %in% c("SpatVector", "sf")) || is(obj, "Spatial")) {
       if (!inherits(obj, "SpatVector")) obj <- terra::vect(obj)
       fname <- paste0("disturbances_", sector,
                       if (!is.null(layer)) paste0("_", layer) else "",
-                      "_", currentTime, "_", runName, ".shp")
+                      "_", currentTime, "_", runName, ".gpkg")
       fname <- safeFileName(fname)
       out_path <- file.path(Paths$outputPath, fname)
       message(sprintf("Writing vector disturbance to %s", out_path))
-      tryCatch(
-        terra::writeVector(obj, out_path, filetype = "ESRI Shapefile", overwrite = overwrite),
-        error = function(e) stop(sprintf("writeVector failed for %s (%s): %s", out_path, class(obj)[1], conditionMessage(e)))
+      fold <- function(x) chartr("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz", x)
+      nms <- names(obj)
+      for (i in which(duplicated(fold(nms)))) {
+        k <- 1L
+        while (fold(paste0(nms[i], "_", k)) %in% fold(nms[-i])) k <- k + 1L
+        nms[i] <- paste0(nms[i], "_", k)
+      }
+      if (!identical(nms, names(obj))) {
+        chg <- nms != names(obj)
+        warning(sprintf("%s: fields whose names differ only in case are saved as %s", fname,
+                        paste(names(obj)[chg], nms[chg], sep = " -> ", collapse = ", ")),
+                immediate. = TRUE)
+        names(obj) <- nms
+      }
+      lowNames <- fold(names(obj))
+      fid <- "fid"
+      while (fid %in% lowNames) fid <- paste0(fid, "_")
+      geom <- "geom"
+      while (geom %in% lowNames) geom <- paste0(geom, "_")
+      tmp <- tempfile(fileext = ".gpkg")
+      on.exit(unlink(tmp), add = TRUE)
+      tryCatch({
+        if (file.exists(out_path) && !isTRUE(overwrite)) {
+          stop("file exists. Use 'overwrite=TRUE' to overwrite it")
+        }
+        terra::writeVector(obj, tmp, filetype = "GPKG", layer = sub("[.]gpkg$", "", fname),
+                           options = c(paste0("FID=", fid), paste0("GEOMETRY_NAME=", geom)))
+        if (!file.copy(tmp, out_path, overwrite = TRUE)) {
+          stop("could not copy it from ", tmp)
+        }
+      },
+      error = function(e) stop(sprintf("writeVector failed for %s (%s): %s", out_path, class(obj)[1], conditionMessage(e)))
       )
       out_path
     }
