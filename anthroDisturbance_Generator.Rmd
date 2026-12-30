@@ -125,10 +125,9 @@ them as outputs.
 
 ### Saving
 
-When `saveInitialDisturbances = TRUE` and/or `saveCurrentDisturbances = TRUE`,
-per-step disturbance rasters are written to `Paths[["outputPath"]]` (prefixed by
-sector name and suffixed by year) and registered via
-`SpaDES.core::registerOutputs()` so `targets` tracks them.
+When `saveInitialDisturbances = TRUE` and/or `saveCurrentDisturbances = TRUE`, each non-potential disturbance layer is written to `Paths[["outputPath"]]` as `disturbances_<sector>_<layer>_<year>_<runName>`, or `disturbances_<sector>_<year>_<runName>` for a sector held as one layer, with `IC` in place of the year for the initial conditions.
+A vector layer is saved as a GeoPackage (`.gpkg`), which keeps full field names, unlike a shapefile, and a raster as a GeoTIFF (`.tif`).
+Each file is registered via `SpaDES.core::registerOutputs()` so `targets` tracks it.
 
 ### Module outputs
 
